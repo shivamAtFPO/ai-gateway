@@ -1,0 +1,68 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model ApiKey {
+  id          String    @id @default(cuid())
+  key         String    @unique
+  name        String
+  ownerId     String?
+  isActive    Boolean   @default(true)
+  tier        String    @default("free") // free | pro | enterprise
+  rateLimit   Int       @default(100)   // requests per minute
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  expiresAt   DateTime?
+
+  requests    Request[]
+  billing     Billing[]
+
+  @@index([key])
+  @@index([ownerId])
+  @@map("api_keys")
+}
+
+model Request {
+  id             String   @id @default(cuid())
+  apiKeyId       String
+  method         String
+  path           String
+  upstream       String   // which FastAPI instance handled it
+  statusCode     Int
+  durationMs     Int
+  requestTokens  Int?
+  responseTokens Int?
+  model          String?
+  provider       String?
+  createdAt      DateTime @default(now())
+
+  apiKey         ApiKey   @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+
+  @@index([apiKeyId])
+  @@index([createdAt])
+  @@map("requests")
+}
+
+model Billing {
+  id          String   @id @default(cuid())
+  apiKeyId    String
+  periodStart DateTime
+  periodEnd   DateTime
+  totalTokens Int      @default(0)
+  totalCost   Float    @default(0)
+  currency    String   @default("USD")
+  createdAt   DateTime @default(now())
+
+  apiKey      ApiKey   @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+
+  @@index([apiKeyId])
+  @@map("billing")
+}
